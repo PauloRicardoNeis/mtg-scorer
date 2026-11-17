@@ -32,6 +32,12 @@ describe("fill", () => {
       "Rank 3: {name}",
     );
   });
+
+  it("never fills a placeholder from what every object inherits", () => {
+    expect(english.fill("{constructor} {toString}", {})).toBe(
+      "{constructor} {toString}",
+    );
+  });
 });
 
 describe("plural", () => {

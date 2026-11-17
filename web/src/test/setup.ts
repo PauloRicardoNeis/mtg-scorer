@@ -1,7 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
+import fc from "fast-check";
 import { afterEach, vi } from "vitest";
 import { navigation } from "./navigation";
+
+// Property tests (*.properties.test.ts) run a small budget on pull requests; the weekly
+// lane raises it with FAST_CHECK_NUM_RUNS.
+fc.configureGlobal({ numRuns: Number(process.env.FAST_CHECK_NUM_RUNS ?? 100) });
 
 vi.mock("next/navigation", async () => {
   const { navigation } = await import("./navigation");

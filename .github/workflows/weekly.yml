@@ -120,3 +120,67 @@ jobs:
         with:
           name: stryker-reports
           path: web/reports/
+
+  # Property-based tests with a wide search: the pull-request lane runs the same
+  # properties at a small budget (analytics/tests/conftest.py, api junit-platform.properties,
+  # web src/test/setup.ts). A failure prints the shrunk counterexample to add as an example test.
+  python-properties:
+    name: Properties (Python, Hypothesis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: analytics
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+      - name: Install the locked environment
+        run: |
+          python -m pip install uv==0.8.22
+          python -m uv sync --locked --extra dev
+      - name: Run the properties
+        env:
+          HYPOTHESIS_PROFILE: weekly
+        run: python -m uv run --extra dev pytest tests/test_properties_*.py -q -p no:randomly --timeout=2400
+
+  java-properties:
+    name: Properties (Java, jqwik)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: api/pom.xml
+      - name: Run the properties
+        run: |
+          bash ./api/mvnw -f api/pom.xml -Djacoco.skip=true --batch-mode --no-transfer-progress test \
+            -Dtest='*Properties' -Dsurefire.failIfNoSpecifiedTests=false -Djqwik.tries.default=2000
+
+  web-properties:
+    name: Properties (web, fast-check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the locked dependencies
+        run: |
+          npm install --global npm@11.11.0
+          npm --prefix web ci --no-audit --no-fund
+      - name: Run the properties
+        working-directory: web
+        env:
+          FAST_CHECK_NUM_RUNS: "5000"
+        run: npx vitest run properties

@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
+# Hypothesis example database (failing examples replay locally)
+.hypothesis/
 .ruff_cache/
 
 # Virtual environments

@@ -2,11 +2,20 @@ package io.mtgscorer.api.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Name-key v1 vectors; analytics/src/mtg_scorer/normalize/names.py owns the definition. */
 class NameKeyTests {
+  /** The vectors analytics/tests/test_properties_publication.py checks against Python too. */
+  private static final Path SHARED_VECTORS = Path.of("../contracts/fixtures/name-key-v1.json");
+
   // Spelled by code point: the formatter would turn escapes into invisible literals.
   private static final String NO_BREAK_SPACE = Character.toString(0x00A0);
   private static final String IDEOGRAPHIC_SPACE = Character.toString(0x3000);
@@ -64,5 +73,23 @@ class NameKeyTests {
       String key = NameKey.normalize(name);
       assertThat(NameKey.normalize(key)).as(name).isEqualTo(key);
     }
+  }
+
+  static Stream<JsonNode> sharedVectors() {
+    return JsonMapper.builder()
+        .build()
+        .readTree(SHARED_VECTORS.toFile())
+        .get("cases")
+        .valueStream();
+  }
+
+  @ParameterizedTest(name = "{index}: {0}")
+  @MethodSource("sharedVectors")
+  void matchesTheVectorsSharedWithPython(JsonNode vector) {
+    String key = vector.get("key").asString();
+    assertThat(NameKey.normalize(vector.get("input").asString()))
+        .as(vector.get("why").asString())
+        .isEqualTo(key);
+    assertThat(NameKey.normalize(key)).isEqualTo(key);
   }
 }

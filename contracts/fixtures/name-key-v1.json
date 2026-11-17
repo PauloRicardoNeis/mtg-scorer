@@ -1,0 +1,80 @@
+{
+  "description": "Name-key v1 vectors shared by analytics/tests/test_properties_publication.py and api NameKeyTests; analytics/src/mtg_scorer/normalize/names.py owns the definition.",
+  "cases": [
+    {
+      "why": "ascii letters lowercase",
+      "input": "Lightning BOLT",
+      "key": "lightning bolt"
+    },
+    {
+      "why": "accents are kept",
+      "input": "J\u00f6tun Grunt",
+      "key": "j\u00f6tun grunt"
+    },
+    {
+      "why": "non-ascii capitals are kept",
+      "input": "\u00c6THER VIAL",
+      "key": "\u00c6ther vial"
+    },
+    {
+      "why": "full-width letters fold",
+      "input": "\uff26\uff29\uff32\uff25",
+      "key": "fire"
+    },
+    {
+      "why": "ligatures fold",
+      "input": "\ufb01re",
+      "key": "fire"
+    },
+    {
+      "why": "a decomposed accent composes",
+      "input": "Lim-Du\u0302l",
+      "key": "lim-d\u00fbl"
+    },
+    {
+      "why": "ascii whitespace collapses and trims",
+      "input": " \t\r\n\f\u000bFire \t // Ice\u000b",
+      "key": "fire // ice"
+    },
+    {
+      "why": "no-break and ideographic spaces fold",
+      "input": "Fire\u00a0\u3000Ice",
+      "key": "fire ice"
+    },
+    {
+      "why": "other separators are not whitespace",
+      "input": "Fire\u0085Ice\u2028",
+      "key": "fire\u0085ice\u2028"
+    },
+    {
+      "why": "a space before a final next-line is kept",
+      "input": "Fire \u0085",
+      "key": "fire \u0085"
+    },
+    {
+      "why": "a space before a final line separator is kept",
+      "input": "Fire \u2028",
+      "key": "fire \u2028"
+    },
+    {
+      "why": "lowercase j with caron composes",
+      "input": "J\u030c",
+      "key": "\u01f0"
+    },
+    {
+      "why": "lowercase w with ring composes",
+      "input": "W\u030a",
+      "key": "\u1e98"
+    },
+    {
+      "why": "empty input",
+      "input": "",
+      "key": ""
+    },
+    {
+      "why": "blank input",
+      "input": " \t\n ",
+      "key": ""
+    }
+  ]
+}

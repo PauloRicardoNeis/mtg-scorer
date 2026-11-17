@@ -72,7 +72,8 @@ face-ID-only reversible records) rather than collapsing identities. Excluded cou
 and reasons belong to the manifest. No claim of complete catalog coverage while
 unhandled records exist.
 
-Name-key v1 is Unicode NFKC, ASCII A–Z to a–z, trim/collapse ASCII whitespace;
+Name-key v1 is Unicode NFKC, ASCII A–Z to a–z, NFKC again (lowercasing can make a
+letter composable with the mark after it), trim/collapse ASCII whitespace;
 preserve accents, punctuation and other letters. Store canonical and face aliases.
 Duplicate aliases across Oracle IDs are allowed. Search may return all matches;
 future deck resolution needs an exact unique alias or explicit identifier and must

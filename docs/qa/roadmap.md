@@ -32,7 +32,7 @@ on; one merged coverage number; pyright and ESLint clean.
 | Ruff rule sets, pyright (standard, strict on the core), `pytest-randomly`, `pytest-timeout` | S | G5 | done 2026-10-21 |
 | ESLint 10 flat config, `noImplicitOverride`, `exactOptionalPropertyTypes` | S | G5 | done 2026-10-21; `noUncheckedIndexedAccess` deferred (52 findings in 20 files) |
 | `.editorconfig`, broadened `.gitattributes`, pre-commit hooks | S | G19 | done 2026-10-21 |
-| Shared name-key fixture for Python and Java | S | G1 (partial) | not started |
+| Shared name-key fixture for Python and Java | S | G1 (partial) | done 2026-11-17, `contracts/fixtures/name-key-v1.json` read by `test_properties_publication.py` and `NameKeyTests` |
 
 ## Phase 2: install the strength signals
 
@@ -42,9 +42,9 @@ fast-check suites in the PR lane; Schemathesis green in verify.
 | Item | Effort | Closes | Status |
 | --- | --- | --- | --- |
 | mutmut (or cosmic-ray), PIT profile, Stryker config; weekly job, report only | M | G14 | done 2026-10-21; PIT and Stryker baselines measured locally, mutmut's comes from the first Linux run |
-| Hypothesis properties for scoring, cohort selection, top cut, run writing, name keys | M | G17 | not started |
-| jqwik properties for `CursorCodec`, query parsing, `NameKey` | S | G17 | not started |
-| fast-check properties for `format.ts`, `urls.ts`, the translator | S | G17 | not started |
+| Hypothesis properties for scoring, cohort selection, top cut, run writing, name keys | M | G17 | done 2026-11-17, `analytics/tests/test_properties_*.py` (32 properties; `pr` profile 40 examples, `weekly` 2000); found the name-key idempotence bug |
+| jqwik properties for `CursorCodec`, query parsing, `NameKey` | S | G17 | done 2026-11-17, `api/src/test/java/.../catalog/*Properties.java` (12 properties, 100 tries; weekly 2000); found the name-key idempotence and `$` trim bugs |
+| fast-check properties for `format.ts`, `urls.ts`, the translator | S | G17 | done 2026-11-17, `web/src/**/*.properties.test.ts` (19 properties, 100 runs; weekly 5000); found the inherited-placeholder bug in `fill` |
 | Schemathesis in verify; `oasdiff breaking` in the PR lane | S | G18 | not started |
 | Error Prone with NullAway; ArchUnit replacing the Java regex boundary scan | M | G5 | not started |
 | Consumer-side fixture rendering test in the web unit suite | S | G18 | not started |
