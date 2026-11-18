@@ -6,6 +6,7 @@ import io.mtgscorer.api.testdata.GeneratedRun;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.springframework.context.ApplicationContextInitializer;
@@ -35,11 +36,18 @@ public final class GeneratedDatabase {
     postgres.grantReader(name);
     try (Connection admin = postgres.connect(name)) {
       DatasetPublisher publisher = new DatasetPublisher(admin);
+      long phase = System.nanoTime();
       publisher.publishCatalog(dataset.catalog());
-      for (int window = 0; window < dataset.windows(); window++)
-        for (GeneratedRun run : dataset.window(window)) publisher.publishRun(run);
+      phase = report("catalog", phase);
+      for (int window = 0; window < dataset.windows(); window++) {
+        List<GeneratedRun> runs = dataset.window(window);
+        phase = report("generate window " + window, phase);
+        for (GeneratedRun run : runs) publisher.publishRun(run);
+        phase = report("publish window " + window, phase);
+      }
       publisher.publishPrices(dataset.prices());
       publisher.analyze();
+      report("prices and statistics", phase);
     }
     loadTime = Duration.ofNanos(System.nanoTime() - started);
     System.out.printf(
@@ -50,6 +58,13 @@ public final class GeneratedDatabase {
         dataset.catalog().printingCount(),
         dataset.windows(),
         scale.formats().size() + 1);
+  }
+
+  /** Prints how long a loading phase took and returns the time the next one starts. */
+  private static long report(String phase, long started) {
+    long now = System.nanoTime();
+    System.out.printf("  %-24s %6d ms%n", phase, (now - started) / 1_000_000);
+    return now;
   }
 
   public static synchronized GeneratedDatabase get() {

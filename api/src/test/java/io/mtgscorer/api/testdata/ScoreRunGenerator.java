@@ -243,16 +243,42 @@ public final class ScoreRunGenerator {
       run.inputs[0][1][c] = Math.min(1, blend.get(c)[1]);
       run.inputs[0][2][c] = totals.get(c)[2];
     }
+    // The totals add up the formats' own, as score-overall reports them.
     Map<String, Object> totalsJson = new LinkedHashMap<>();
     totalsJson.put("decks", totalDecks);
+    for (String total : List.of("events", "matches", "players", "top_cut_decks"))
+      totalsJson.put(total, formats.stream().mapToLong(f -> totalOf(f, total)).sum());
+    totalsJson.put("formats", formats.size());
     Map<String, Object> cohort = new LinkedHashMap<>();
     cohort.put("totals", totalsJson);
     Map<String, Object> summary = new LinkedHashMap<>();
     summary.put("cohort", cohort);
-    summary.put("population", Map.of("rule", "overall-v1", "scored_cards", scoredCards));
+    summary.put(
+        "population",
+        Map.of(
+            "rule",
+            "cards-graded-in-any-format-v1",
+            "scored_cards",
+            scoredCards,
+            "excluded_cards",
+            List.of()));
+    summary.put(
+        "method_identities",
+        List.of(
+            List.of(
+                OVERALL_METHOD.id(),
+                OVERALL_METHOD.version(),
+                Ids.sha256(OVERALL_METHOD.version()))));
     summary.put("components", components);
     run.summary = summary;
     return run;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static long totalOf(GeneratedRun run, String total) {
+    var cohort = (Map<String, Object>) run.summary.get("cohort");
+    var totals = (Map<String, Object>) cohort.get("totals");
+    return ((Number) totals.get(total)).longValue();
   }
 
   /** A card in a format's pool: a catalog card's index, or -1 - k for the k-th card outside it. */

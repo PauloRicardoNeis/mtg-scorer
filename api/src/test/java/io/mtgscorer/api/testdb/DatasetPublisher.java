@@ -89,7 +89,14 @@ public final class DatasetPublisher {
         begin.setString(3, run.formatName());
         begin.execute();
       }
-      for (RowSet rows : sets) PostgresCopy.copy(connection, rows);
+      List<String> loaded = new java.util.ArrayList<>();
+      for (RowSet rows : sets)
+        if (PostgresCopy.copy(connection, rows) >= 0) loaded.add(rows.table());
+      // As score_postgres.py does: fresh statistics before promotion, or the planner takes a new
+      // run for one row and its checks become nested loops over the whole run.
+      try (Statement statement = connection.createStatement()) {
+        statement.execute("ANALYZE " + String.join(",", loaded));
+      }
       call("SELECT scores.promote_score_publication(?)", attempt);
       connection.commit();
     } catch (SQLException | RuntimeException failure) {

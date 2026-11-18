@@ -33,7 +33,7 @@ score formulas (research work, guarded by sentinels only).
 | Runtime | Unit | Component / slice | Integration | End to end |
 | --- | --- | --- | --- | --- |
 | Python | pytest over pure functions: domain, features, scoring, cohort rules, parsers on fixture bytes | CLI through `main()` with temporary directories | pytest against real PostgreSQL (`TEST_DATABASE_DSN`): publication, roles, races, rollback | pytest against the running API (`CATALOG_TEST_API_URL`): HTTP contract and refresh |
-| Java | JUnit for codecs, query parsing, name keys, models | `MockMvc` standalone controllers; repositories with a mocked JDBC template asserting SQL and parameters | proposed: `@JdbcTest` with Flyway on the CI PostgreSQL | `@SpringBootTest` on a random port for info, health, OpenAPI and Problem Details |
+| Java | JUnit for codecs, query parsing, name keys, models | `MockMvc` standalone controllers; repositories with a mocked JDBC template asserting SQL and parameters | `@JdbcTest` with Flyway on the CI PostgreSQL over a generated dataset (tag `postgres`, profile `postgres`): every repository, page walks, EXPLAIN, the migration staircase | `@SpringBootTest` on a random port for info, health, OpenAPI and Problem Details |
 | Web | vitest for `lib` (formatting, URLs, API client) and `i18n` | vitest plus Testing Library for `components` with the router double | n/a | Playwright on the production build against the real API and database |
 | Cross-cutting | JSON Schema validity, fixture conformance, boundary rules | | live OpenAPI drift, generated client drift | the whole `demo.py verify` chain |
 

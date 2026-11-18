@@ -99,6 +99,25 @@ public record QueryPlan(String sql, double planningMs, double executionMs, List<
     return nodes.stream().anyMatch(node -> index.equals(node.index()));
   }
 
+  /** The nodes that took longest, one per line: type, relation or index, time and rows. */
+  public String costliest(int count) {
+    return nodes.stream()
+        .sorted(java.util.Comparator.comparingDouble(Node::totalMs).reversed())
+        .limit(count)
+        .map(
+            node ->
+                String.format(
+                    Locale.ROOT,
+                    "%10.1f ms %10.0f rows  %s %s",
+                    node.totalMs(),
+                    node.rows(),
+                    node.type(),
+                    node.index() != null
+                        ? node.index()
+                        : node.relation() != null ? node.relation() : ""))
+        .collect(java.util.stream.Collectors.joining("\n"));
+  }
+
   /** The statement's first line, shortened, for reports. */
   public String summary() {
     String flat = sql.replaceAll("\\s+", " ").strip();

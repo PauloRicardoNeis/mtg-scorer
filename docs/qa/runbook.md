@@ -125,6 +125,35 @@ POSIX: `bash ./api/mvnw -f api/pom.xml ...`.
 - A Spotless failure on a file you did not touch usually means a line-ending flip;
   see the line-endings note below.
 
+### Java against PostgreSQL (generated dataset)
+
+```powershell
+$env:JAVA_HOME = 'C:\Users\paulo\.jdks\temurin-21.0.12.1'
+.\api\mvnw.cmd -f api/pom.xml -Ppostgres verify
+.\api\mvnw.cmd -f api/pom.xml -Ppostgres "-Dsurefire.groups=postgres" test
+.\api\mvnw.cmd -f api/pom.xml -Ppostgres "-Dsurefire.groups=postgres" "-Dmtg.dataset.scale=production" test
+```
+
+- Tests tagged `postgres` run only with the `postgres` profile. They need a server:
+  the local cluster on 127.0.0.1:55432 as `postgres` by default, or the one
+  `MTG_TEST_PG_URL`, `MTG_TEST_PG_USER` and `MTG_TEST_PG_PASSWORD` name. With
+  `MTG_TEST_PG_URL` set, `demo.py check --only java` adds the profile; CI's `java` job
+  does so against its service.
+- Each JVM creates `mtg_jdbc_<scale>_<hex>` (and `mtg_migrate_<scale>_<hex>`), migrates
+  it with Flyway, publishes the generated catalog, runs and prices through the guarded
+  publication functions, and drops it at exit; `-Dmtg.test.pg.keep=true` keeps them.
+- `-Dmtg.dataset.scale`: `small` (default, the pull-request lane: 3,000 cards, five
+  formats plus Overall, three windows) or `production` (the weekly lane: the
+  cardinalities measured on 2026-11-17, 38,690 cards, 118k printings, 1,052 sets, 15
+  formats plus Overall, seven windows, EDH at 20.5k cards and 83k decks). The generator
+  is `api/src/test/java/io/mtgscorer/api/testdata`; the seed is fixed, so a failure
+  reproduces.
+- `target/postgres-reports/query-plans-<scale>.md`: every statement of the hot requests
+  with its execution time and sequential scans, and the costliest plan nodes of any
+  statement over 300 ms. At the small scale sequential scans are disabled, so the
+  plans answer "can an index serve this"; `-Dmtg.plans.force=false` shows the natural
+  plans.
+
 ### Web
 
 ```powershell
@@ -199,6 +228,7 @@ Remove-Item -Recurse .local/mtg_verify_<id>
 | vitest JUnit | `web/reports/junit/vitest.xml` | not uploaded; annotated in the `web` job |
 | Python coverage, offline then merged with the database stages | `.local/coverage/python/` (`.coverage`, `coverage.xml`, `html/`) | `python-coverage`, `python-coverage-merged` |
 | JaCoCo | `api/target/site/jacoco/` | `java-reports` |
+| Hot query plans and timings | `api/target/postgres-reports/` | `java-reports`, `postgres-production-reports` (weekly) |
 | vitest coverage | `web/coverage/` | `web-coverage` |
 | Catalog, score and price artifacts published by verify | `.local/mtg_verify_<id>/catalog`, `scores`, `prices` | not uploaded |
 
@@ -272,4 +302,4 @@ python scripts/mutation_summary.py --pit api/target/pit-reports/mutations.xml --
 
 Commands to add here when each tool lands:
 `schemathesis run http://127.0.0.1:18081/v3/api-docs --checks all`; the k6 script
-path and the realistic-dataset generator.
+path.
