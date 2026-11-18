@@ -53,7 +53,13 @@ code, and several are already surfaced on the site.
   and they are fixed by hand rather than fitted. An empirical-Bayes fit of the
   prior strength per cohort (estimating the between-card variance of true win
   rates) would let the shrinkage adapt to formats where cards genuinely differ
-  more or less.
+  more or less. A [temporal backtest](research/constructed-v2-backtest.md) found
+  that 60 games is far too weak for every 60-card format as an *estimate*: the
+  published `win_rate_delta` overstates later differences 1.5 to 4 times, and the
+  held-out optimum is 100 to 1,000 games. As a *ranking*, though, it does as well as
+  a fitted prior everywhere except EDH, where the fitted one does slightly better.
+  The same study found no format in which the v2 prototype predicts later results
+  better than the Constructed score.
 - **The Wald interval** collapses at 0% and 100% and is too narrow under about
   30 games. It is descriptive only, but a Wilson or Jeffreys interval would be
   more honest on the page for cards with few games.

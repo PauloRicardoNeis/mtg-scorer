@@ -490,3 +490,26 @@ def test_only_the_newest_run_with_a_deck_list_is_kept_per_cohort(tmp_path: Path)
     assert [h.path.name for h in headers] == ["scores-new.json"]
     assert headers[0].format_name == "Synthetic"
     assert bt.read_header(tmp_path / "scores-nodecks.json") is None
+
+
+def test_the_capped_variant_keeps_a_component_the_gate_would_drop(run_path: Path) -> None:
+    from dataclasses import replace
+
+    window = whole(bt.load_run(run_path))
+    flat = replace(
+        bt.fit_window(window),
+        win_rate=bt.Prior(proto.PRIOR_UPPER_BOUND, True),
+        top_cut=bt.Prior(proto.PRIOR_UPPER_BOUND, True),
+    )
+    expected = bt.blend(
+        (
+            (proto.V1_WEIGHTS[0], bt.field_delta(window, bt.PRIOR_CAP)),
+            (proto.V1_WEIGHTS[1], bt.cut_lift(window, bt.PRIOR_CAP)),
+            (proto.V1_WEIGHTS[2], bt.share(window)),
+        ),
+        window.population,
+    )
+    capped = bt.score_v1_capped(window, flat)
+    assert np.array_equal(capped, expected, equal_nan=True)
+    # The gated variant ranks by share alone here, so the two must differ.
+    assert not np.array_equal(capped, bt.score_v1_fitted(window, flat), equal_nan=True)

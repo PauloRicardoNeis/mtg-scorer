@@ -194,6 +194,13 @@ What the survey adds to the two detailed cohorts:
 
 ## Recommendation
 
+> **Superseded (2026-11-17).** The [out-of-sample backtest](constructed-v2-backtest.md)
+> refutes the no-variance gate in points 1 and 3: dropping a component whose fit runs to
+> its bound removed real predictive signal in Premodern and Vintage. It also finds that
+> v2 predicts later deck results no better than v1 in any format. Its recommendation
+> replaces the one below, which is kept as the record of what the in-sample comparison
+> suggested.
+
 1. **Adopt fitted priors with the no-variance gate** in the Constructed, Signature
    and Hidden gem scores as a `v2` configuration. It is a small change to each
    method (one fit per component per cohort, exposed in the run's method config and

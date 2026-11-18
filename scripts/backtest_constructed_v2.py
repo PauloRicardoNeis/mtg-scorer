@@ -18,9 +18,12 @@ For each cohort (a published run file with a deck list) and each quarterly cutof
    shrunk win rate, top-cut rate and within-archetype delta), and its stability is the
    agreement of the ranking with the same method fitted on the later window alone.
 
-Uncertainty comes from a cluster bootstrap over events: each replicate resamples the
-training events and the test events independently, with replacement, and refits
-everything. Differences between methods are paired within a replicate.
+Uncertainty comes from a cluster bootstrap over the test events, with each cutoff's
+training fit held fixed: a resampled training event would count twice, and the prior
+fits would read the copy as independent evidence. A resampled test window is noisier than
+the real one, which pulls every correlation with it toward 0, so the bootstrap is used
+for the standard error only: an interval is the point estimate +- 1.96 standard errors.
+Differences between methods are paired within a replicate.
 
 Methods compared:
 
@@ -28,6 +31,8 @@ Methods compared:
   60/25/15), recomputed on the training window;
 - ``v1-fitted``: the same blend with both priors fitted per cohort by the prototype's
   beta-binomial fit, and a component dropped when the fit finds no between-card variance;
+- ``v1-capped``: the fitted priors without that gate: a fit at its bound is capped at
+  ``PRIOR_CAP`` and the component kept (a strong but finite shrinkage, not a removal);
 - ``v2``: the prototype's v2 (fitted priors and the within-archetype delta, 35/25/25/15);
 - ``v2-nc``: v2 with commander cards left out of the within-archetype component, the
   change the prototype's note recommends.
@@ -66,15 +71,26 @@ Mask = NDArray[np.bool_]
 
 # --- configuration -----------------------------------------------------------------------
 
-METHODS = ("v1", "v1-fitted", "v2", "v2-nc")
+METHODS = ("v1", "v1-fitted", "v1-capped", "v2", "v2-nc")
 METHOD_LABELS = {
     "v1": "v1 (published configuration)",
     "v1-fitted": "v1 with fitted priors",
+    "v1-capped": "v1 with fitted priors, capped, never dropped",
     "v2": "v2 prototype",
     "v2-nc": "v2, commanders out of the within delta",
 }
 # The paired differences the report prints, as (minuend, subtrahend).
-CONTRASTS = (("v1-fitted", "v1"), ("v2", "v1"), ("v2", "v1-fitted"), ("v2-nc", "v2"))
+CONTRASTS = (
+    ("v1-fitted", "v1"),
+    ("v1-capped", "v1"),
+    ("v1-capped", "v1-fitted"),
+    ("v2", "v1"),
+    ("v2", "v1-fitted"),
+    ("v2-nc", "v2"),
+)
+# v1-capped's ceiling on a fitted prior strength, in games or decks: the largest value at
+# which the held-out log-likelihood still peaked in any cohort of the first backtest.
+PRIOR_CAP = 1000.0
 # Win-rate prior strengths whose held-out log-likelihood is tabulated, to show where the
 # out-of-sample optimum lies against the hand-set 60 and the fitted value.
 PRIOR_GRID = (5.0, 10.0, 20.0, 40.0, 60.0, 100.0, 200.0, 400.0, 1000.0, 3000.0)
@@ -576,6 +592,18 @@ def score_v1_fitted(window: Window, fits: Fits) -> Vector:
     )
 
 
+def score_v1_capped(window: Window, fits: Fits) -> Vector:
+    w_win, w_cut, w_share = proto.V1_WEIGHTS
+    return blend(
+        (
+            (w_win, field_delta(window, min(fits.win_rate.strength, PRIOR_CAP))),
+            (w_cut, cut_lift(window, min(fits.top_cut.strength, PRIOR_CAP))),
+            (w_share, share(window)),
+        ),
+        window.population,
+    )
+
+
 def _score_v2(window: Window, fits: Fits, exclude_commanders: bool) -> Vector:
     w_win, w_within, w_cut, w_share = proto.V2_WEIGHTS
     strength = fits.within_no_commanders if exclude_commanders else fits.within
@@ -601,6 +629,7 @@ def score_v2_nc(window: Window, fits: Fits) -> Vector:
 SCORERS: dict[str, Callable[[Window, Fits], Vector]] = {
     "v1": score_v1,
     "v1-fitted": score_v1_fitted,
+    "v1-capped": score_v1_capped,
     "v2": score_v2,
     "v2-nc": score_v2_nc,
 }
@@ -749,12 +778,14 @@ def train_methods(window: Window, methods: Sequence[str]) -> Trained:
         "fitted": np.where(population & (window.games > 0), 0.0, np.nan)
         if fits.win_rate.flat
         else field_delta(window, fits.win_rate.strength),
+        "capped": field_delta(window, min(fits.win_rate.strength, PRIOR_CAP)),
     }
     cut = {
         "20": cut_lift(window, proto.V1_TOP_CUT_PRIOR_DECKS),
         "fitted": np.where(population & (window.cut_known > 0), 1.0, np.nan)
         if fits.top_cut.flat
         else cut_lift(window, fits.top_cut.strength),
+        "capped": cut_lift(window, min(fits.top_cut.strength, PRIOR_CAP)),
     }
     within: dict[str, Vector] = {}
     for label, strength, exclude in (
@@ -968,7 +999,7 @@ class Estimate:
     point: float
     low: float
     high: float
-    positive: float  # share of replicates above 0 (for a difference)
+    positive: float  # normal-approximation probability that the true value is above 0
 
     def as_dict(self) -> dict[str, float]:
         return {"point": self.point, "low": self.low, "high": self.high, "positive": self.positive}
@@ -978,8 +1009,12 @@ def estimate(point: float, replicates: Vector) -> Estimate:
     finite = replicates[np.isfinite(replicates)]
     if finite.size == 0:
         return Estimate(point, math.nan, math.nan, math.nan)
-    low, high = np.percentile(finite, [2.5, 97.5])
-    return Estimate(point, float(low), float(high), float(np.mean(finite > 0)))
+    # The replicates' spread, not their location: their centre is biased toward 0.
+    se = float(np.std(finite, ddof=1)) if finite.size > 1 else 0.0
+    if se == 0.0:
+        return Estimate(point, point, point, 1.0 if point > 0 else 0.0)
+    positive = 0.5 * math.erfc(-point / (se * math.sqrt(2)))
+    return Estimate(point, point - 1.96 * se, point + 1.96 * se, positive)
 
 
 def _replicates(result: SplitResult, key: str) -> Vector:
@@ -1136,7 +1171,7 @@ def cohort_report(result: CohortResult, config: Config) -> list[str]:
             return f"{fmt_estimate(e, digits)} ({e.positive:.2f})"
         return fmt_estimate(e, digits)
 
-    lines.extend(["", "Paired differences (share of resamples above 0 in parentheses):", ""])
+    lines.extend(["", "Paired differences (probability above 0 in parentheses):", ""])
     lines.extend(
         _table(
             ("metric", *(f"{a} − {b}" for a, b in result.contrasts)),
@@ -1188,9 +1223,12 @@ def cohort_report(result: CohortResult, config: Config) -> list[str]:
                 fmt_estimate(pooled(splits, f"{prefix}:{a}"), 3),
                 fmt_estimate(pooled(splits, f"{prefix}:fitted"), 3),
                 fmt_estimate(pooled_difference(splits, f"{prefix}:fitted", f"{prefix}:{a}"), 3),
+                fmt_estimate(pooled(splits, f"{prefix}:capped"), 3),
+                fmt_estimate(pooled_difference(splits, f"{prefix}:capped", f"{prefix}:{a}"), 3),
             )
         )
-    lines.extend(_table(("component", "v1 prior", "fitted prior", "fitted − v1"), rows))
+    header = ("component", "v1 prior", "fitted prior", "fitted − v1", "capped prior", "capped − v1")
+    lines.extend(_table(header, rows))
     within_labels = ("raw", "fitted", "fitted-nc") if "v2-nc" in methods else ("raw", "fitted")
     lines.append("")
     lines.extend(
@@ -1252,6 +1290,7 @@ def cohort_report(result: CohortResult, config: Config) -> list[str]:
 
 SUMMARY_COLUMNS = (
     ("spearman_field", "v1-fitted", "v1", "field ρ, v1-fitted − v1"),
+    ("spearman_field", "v1-capped", "v1", "field ρ, v1-capped − v1"),
     ("spearman_field", "v2", "v1", "field ρ, v2 − v1"),
     ("spearman_within", "v2", "v1", "within ρ, v2 − v1"),
     ("spearman_within", "v2-nc", "v2", "within ρ, v2-nc − v2"),

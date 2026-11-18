@@ -23,6 +23,7 @@ what the system is *allowed* to infer. These documents describe what it *does*.
 | [7. Worked example](07-worked-example.md) | A tiny synthetic cohort followed end to end, every intermediate value recomputed by hand |
 | [8. Limitations and open questions](08-limitations-and-future-work.md) | What the numbers cannot say, known statistical weaknesses, and the research the measurement contract still defers |
 | [Research: Constructed score v2 prototype](research/constructed-v2-prototype.md) | 2026-10-28. Fitted prior strengths and a within-archetype delta tried against the published runs; what moved, what the data support, and a recommendation. Not a registered method |
+| [Research: Constructed score v2 backtest](research/constructed-v2-backtest.md) | 2026-11-17. v1 and v2 fitted before quarterly cutoffs and scored against later results, with bootstrap intervals. v2 is not adopted; the no-variance gate is refuted; fitted priors help only in EDH; what the method registry would need |
 
 ## One-paragraph summary
 
