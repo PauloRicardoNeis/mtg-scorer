@@ -76,7 +76,8 @@ PULL-REQUEST LANE (every PR and push to main; target < 5 min wall clock)
 WEEKLY LANE (schedule + workflow_dispatch; never blocks a merge)
 
   mutation      mutmut · PIT · Stryker → per-module table in the job summary   [done]
-  property-long Hypothesis max_examples=2000 · Schemathesis 500 examples
+  properties    Hypothesis 2000 · jqwik 2000 · fast-check 5000 examples      [done]
+  schemathesis  500 examples
   windows       windows-latest: demo.py install + offline suites
   audit         pip-audit · npm audit · dependency-check · knip · SBOM
   scale         generated realistic dataset → pagination walk · EXPLAIN asserts · k6 budget
