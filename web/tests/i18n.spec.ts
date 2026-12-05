@@ -50,7 +50,9 @@ test("keeps a chosen language on every page", async ({ browser }) => {
     page.getByRole("link", { name: ja.nav.methodology }),
   ).toBeVisible();
   await page.getByRole("link", { name: ja.nav.methodology }).click();
-  await expect(page.getByText(ja.dataset.eyebrow)).toBeVisible();
+  await expect(
+    page.getByText(ja.dataset.eyebrow, { exact: true }),
+  ).toBeVisible();
   expect(
     (await context.cookies()).find((cookie) => cookie.name === "locale")?.value,
   ).toBe("ja");
