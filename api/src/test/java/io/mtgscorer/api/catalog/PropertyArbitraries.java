@@ -60,15 +60,17 @@ public final class PropertyArbitraries {
         Combinators.combine(
                 names(30).injectNull(0.3),
                 Arbitraries.of(CatalogQuery.SEARCH_IN).injectNull(0.4),
-                Arbitraries.of(CatalogQuery.TYPES).injectNull(0.6),
-                Arbitraries.of(CatalogQuery.GAMES).injectNull(0.6))
+                Arbitraries.of(CatalogQuery.GAMES).injectNull(0.6),
+                Arbitraries.of(CatalogQuery.MATCHES).injectNull(0.6),
+                Arbitraries.of(CatalogQuery.MATCHES).injectNull(0.6))
             .as(
-                (q, in, type, game) -> {
+                (q, in, game, colorMatch, typeMatch) -> {
                   Map<String, List<String>> map = new LinkedHashMap<>();
                   scalar(map, "q", q);
                   scalar(map, "in", in);
-                  scalar(map, "type", type);
                   scalar(map, "game", game);
+                  scalar(map, "color_match", colorMatch);
+                  scalar(map, "type_match", typeMatch);
                   return map;
                 });
     Arbitrary<Map<String, List<String>>> lists =
@@ -82,13 +84,15 @@ public final class PropertyArbitraries {
                     .ofMaxSize(4),
                 Arbitraries.of(CatalogQuery.RARITIES).list().ofMaxSize(6),
                 Arbitraries.of(CatalogQuery.COLORS).list().ofMaxSize(6),
+                Arbitraries.of(CatalogQuery.TYPES).list().ofMaxSize(4),
                 colorIdentities().injectNull(0.6))
             .as(
-                (sets, rarities, colors, identity) -> {
+                (sets, rarities, colors, types, identity) -> {
                   Map<String, List<String>> map = new LinkedHashMap<>();
                   repeated(map, "set", sets);
                   repeated(map, "rarity", rarities);
                   repeated(map, "color", colors);
+                  repeated(map, "type", types);
                   scalar(map, "color_identity", identity);
                   return map;
                 });

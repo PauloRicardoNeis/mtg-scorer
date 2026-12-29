@@ -215,7 +215,9 @@ class CursorCodecProperties {
         query.game(),
         query.colorIdentity(),
         query.colors(),
-        query.type(),
+        query.colorMatch(),
+        query.types(),
+        query.typeMatch(),
         query.sort(),
         query.limit());
   }

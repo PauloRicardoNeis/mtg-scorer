@@ -42,6 +42,12 @@ class QueryParsingProperties {
             CatalogQuery.COLORS.stream()
                 .filter(parameters.getOrDefault("color", List.of())::contains)
                 .toList());
+    // Types keep the filter's order.
+    assertThat(query.types())
+        .isEqualTo(
+            CatalogQuery.TYPES.stream()
+                .filter(parameters.getOrDefault("type", List.of())::contains)
+                .toList());
     if (query.colorIdentity() != null && !query.colorIdentity().equals("C"))
       assertThat(query.colorIdentity())
           .isEqualTo(
@@ -92,6 +98,7 @@ class QueryParsingProperties {
                         CatalogQuery.COLORS.stream(),
                         CatalogQuery.TYPES.stream(),
                         CatalogQuery.SEARCH_IN.stream(),
+                        CatalogQuery.MATCHES.stream(),
                         RankingQuery.SORTS.stream(),
                         RankingQuery.ORDERS.stream(),
                         RankingQuery.VIEWS.stream(),
@@ -149,7 +156,8 @@ class QueryParsingProperties {
           case "rarity" -> CatalogQuery.RARITIES;
           case "game" -> CatalogQuery.GAMES;
           case "color" -> Set.copyOf(CatalogQuery.COLORS);
-          case "type" -> CatalogQuery.TYPES;
+          case "type" -> Set.copyOf(CatalogQuery.TYPES);
+          case "color_match", "type_match" -> Set.copyOf(CatalogQuery.MATCHES);
           default -> Set.copyOf(CatalogQuery.SEARCH_IN);
         };
     Map<String, List<String>> input = Map.of(parameter, List.of(value));
@@ -164,13 +172,14 @@ class QueryParsingProperties {
 
   @Provide
   Arbitrary<String> vocabularies() {
-    return Arbitraries.of("rarity", "game", "color", "type", "in");
+    return Arbitraries.of("rarity", "game", "color", "color_match", "type", "type_match", "in");
   }
 
   @Provide
   Arbitrary<String> words() {
     return Arbitraries.oneOf(
         Arbitraries.strings().alpha().ofMaxLength(12),
-        Arbitraries.of("common", "Common", "paper", "W", "w", "creature", "name", "all "));
+        Arbitraries.of(
+            "common", "Common", "paper", "W", "w", "creature", "name", "any", "all", "all "));
   }
 }
