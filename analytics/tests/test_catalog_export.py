@@ -43,9 +43,8 @@ def test_real_seed_faces_provenance_and_replay(tmp_path):
     assert export_catalog(SEED, tmp_path, created_at="2099-01-01T00:00:00Z") == directory
     assert (directory / "catalog.json").read_bytes() == before
     with duckdb.connect() as connection:
-        assert (
-            connection.read_parquet(str(directory / "faces.parquet")).count("*").fetchone()[0] == 10
-        )
+        faces_file = connection.read_parquet(str(directory / "faces.parquet"))
+        assert faces_file.count("*").fetchall() == [(10,)]
 
 
 def test_order_independent_representative_and_ambiguous_aliases():

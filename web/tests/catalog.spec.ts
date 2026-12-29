@@ -64,7 +64,7 @@ test("guest filters, faces, source dataset, shareable URL and keyboard access", 
     page.getByRole("link", { name: "Skip to content" }),
   ).toBeFocused();
   await page.getByLabel("Name, type or text").fill("Insectile");
-  await page.getByRole("button", { name: "Find cards", exact: true }).click();
+  await page.getByLabel("Name, type or text").press("Enter");
   await expect(
     page.getByRole("link", {
       name: "Delver of Secrets // Insectile Aberration",
