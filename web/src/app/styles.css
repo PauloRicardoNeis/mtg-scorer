@@ -2261,9 +2261,15 @@ button.toast-action:focus-visible {
   line-height: 1.35;
 }
 .deck-event h3 a {
+  color: var(--text-1);
+}
+.deck-event h3 .deck-event-source {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-1_5);
+  margin-left: var(--space-1_5);
+  color: var(--text-3);
+  vertical-align: -0.125em;
+}
+.deck-event h3 .deck-event-source:hover {
   color: var(--text-1);
 }
 .deck-archetype {

@@ -90,19 +90,24 @@ describe("CardDecks", () => {
   it("lists each deck's event, archetype, copies and result", () => {
     show(page());
     const item = screen.getByRole("listitem");
+    const heading = within(item).getByRole("heading");
 
     expect(
-      within(item).getByRole("link", { name: /^Modern 10K \(opens new tab\)/ }),
-    ).toHaveAttribute("href", "https://topdeck.gg/bracket/modern-10k");
-    expect(item).toHaveTextContent("Aug 30, 2026 · 13 players");
-    expect(
-      within(item).getByRole("link", {
+      within(heading).getByRole("link", {
         name: "Open the Burn deck from Modern 10K",
       }),
     ).toHaveAttribute(
       "href",
       `/decks/${MODERN}/0?card=${BOLT}&catalog_snapshot_id=catalog-a`,
     );
+    expect(
+      within(heading).getByRole("link", {
+        name: "Event results (opens new tab)",
+      }),
+    ).toHaveAttribute("href", "https://topdeck.gg/bracket/modern-10k");
+    expect(within(item).getAllByRole("link")).toHaveLength(2);
+    expect(item).toHaveTextContent("Aug 30, 2026 · 13 players");
+    expect(item).toHaveTextContent("Burn");
     expect(item).toHaveTextContent("4 copies in the main deck");
     expect(
       within(item).getByTitle("Match record: wins, losses, draws"),
@@ -145,8 +150,8 @@ describe("CardDecks", () => {
       within(item).getByRole("link", {
         name: "Open the Unlabelled deck from ptsyn05",
       }),
-    ).toHaveTextContent("Unlabelled");
-    expect(within(item).getByRole("heading")).toHaveTextContent("ptsyn05");
+    ).toHaveTextContent("ptsyn05");
+    expect(within(item).getAllByRole("link")).toHaveLength(1);
     expect(item).toHaveTextContent("Oct 28, 2005");
     expect(item).not.toHaveTextContent("players");
     expect(item).toHaveTextContent("Unlabelled");
