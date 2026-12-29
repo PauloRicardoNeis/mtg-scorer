@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { readFileSync } from "node:fs";
+import { expectAccessible } from "./accessibility";
 
 // Deterministic browser journeys verify source URL wiring without relying on a CDN.
 test.beforeEach(async ({ page }) => {
@@ -95,7 +95,7 @@ test("guest filters, faces, source dataset, shareable URL and keyboard access", 
   await expect(
     page.getByRole("heading", { name: "Eligible printings" }),
   ).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
   // A card with published decks shows them where the method note used to be, so the
   // site navigation leads to the dataset page; /datasets redirects to the active snapshot.
   await page
@@ -105,7 +105,7 @@ test("guest filters, faces, source dataset, shareable URL and keyboard access", 
   await expect(page).toHaveURL(new RegExp(`/datasets/${snapshot}$`));
   await expect(page.getByText("7 / 8", { exact: true })).toBeVisible();
   await expect(page.getByText(snapshot, { exact: true })).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
   const reopened = await context.newPage();
   await reopened.goto(pinned);
   await expect(reopened.getByLabel("Name, type or text")).toHaveValue(
@@ -176,7 +176,7 @@ test("color and card type filters, with cost and type on tiles", async ({
   await page.reload();
   await expect(page.getByRole("checkbox", { name: "Blue" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Instants" })).toBeChecked();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
   await page.getByTitle("Instants", { exact: true }).click();
   await page.getByTitle("Lands", { exact: true }).click();
   await page.getByRole("button", { name: "Find cards", exact: true }).click();
@@ -234,7 +234,7 @@ test("responsive discovery, loading feedback and database failure retry", async 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
   await page.screenshot({
     path: "test-results/discovery-mobile.png",
     fullPage: true,
@@ -254,7 +254,7 @@ test("responsive discovery, loading feedback and database failure retry", async 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
   await page.screenshot({
     path: "test-results/detail-mobile.png",
     fullPage: true,
@@ -267,7 +267,7 @@ test("responsive discovery, loading feedback and database failure retry", async 
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
   await page.screenshot({
     path: "test-results/dataset-mobile.png",
     fullPage: true,
@@ -281,7 +281,7 @@ test("responsive discovery, loading feedback and database failure retry", async 
     await expect(
       page.getByRole("button", { name: "Retry", exact: true }),
     ).toBeVisible();
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await expectAccessible(page);
   } finally {
     control("available");
   }
@@ -419,5 +419,5 @@ test("header search, '/' shortcut and sticky filter toolbar", async ({
     .poll(async () => (await page.locator(".toolbar").boundingBox())?.y)
     .toBe(60);
   await expect(name).toBeInViewport();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });

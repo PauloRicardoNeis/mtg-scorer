@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import {
   count,
   deltaTone,
@@ -11,6 +10,7 @@ import {
   percent,
   signed,
 } from "../src/lib/format";
+import { expectAccessible } from "./accessibility";
 
 test("number and grade formatting", () => {
   expect(signed(2.43)).toBe("+2.4");
@@ -61,7 +61,7 @@ test("primitives gallery states, keyboard behavior and accessibility", async ({
   await expect(
     page.getByRole("heading", { name: "Primitives", exact: true }),
   ).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 
   // Tooltip: focus opens it, Esc closes it, and its text describes the trigger.
   const info = page.getByRole("button", { name: "How the grade works" });

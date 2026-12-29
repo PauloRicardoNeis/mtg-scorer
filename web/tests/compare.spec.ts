@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
+import { expectAccessible } from "./accessibility";
 
 // verify publishes one SYNTHETIC Modern run, so Modern is the one comparable format.
 const results = (page: import("@playwright/test").Page) =>
@@ -50,7 +50,7 @@ test("the All formats tab compares cards by grade and keeps choices in the addre
   await expect(table.getByRole("row").nth(2)).toContainText(
     "Bonecrusher Giant",
   );
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });
 
 test("the last format stays on and an every-format filter can empty the table", async ({
@@ -122,7 +122,7 @@ test("the comparison grades by the reader's grading and carries it back to ranki
   await expect(
     page.getByRole("form", { name: "Ranking filters" }).getByLabel("Grading"),
   ).toHaveValue("signature-score");
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });
 
 test("a grading none of the chosen formats has compares every format that has it", async ({
