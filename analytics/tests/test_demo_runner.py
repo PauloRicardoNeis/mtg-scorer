@@ -1,6 +1,10 @@
 """The demo must enter its environment even when Python executables share a target."""
 
 import importlib.util
+import os
+import signal
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -49,7 +53,7 @@ def test_up_only_publishes_when_sample_was_explicitly_requested(monkeypatch, tmp
     spec = importlib.util.spec_from_file_location("demo_startup", script)
     demo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo)
-    seeds, waits = [], []
+    seeds, waits, databases = [], [], []
 
     @contextmanager
     def server(*args):
@@ -67,7 +71,7 @@ def test_up_only_publishes_when_sample_was_explicitly_requested(monkeypatch, tmp
 
     monkeypatch.setattr(demo, "LOCAL", tmp_path)
     monkeypatch.setattr(demo, "postgres_admin_dsn", lambda: "local")
-    monkeypatch.setattr(demo, "database", lambda *args: {})
+    monkeypatch.setattr(demo, "database", lambda admin, name: databases.append(name) or {})
     monkeypatch.setattr(demo, "grant_runtime_roles", lambda *args: None)
     monkeypatch.setattr(demo, "java", lambda: "java")
     monkeypatch.setattr(demo, "server", server)
@@ -76,9 +80,14 @@ def test_up_only_publishes_when_sample_was_explicitly_requested(monkeypatch, tmp
     monkeypatch.setattr(demo, "wait_http", lambda url, _: waits.append(url))
     monkeypatch.setattr(demo, "seed", lambda *args: seeds.append(True))
     with pytest.raises(RuntimeError, match="local server stopped"):
-        demo.serve_and_verify(SimpleNamespace(command="up", seed_sample=seed_sample))
+        demo.serve_and_verify(
+            SimpleNamespace(command="up", seed_sample=seed_sample, database="mtg_catalog_other")
+        )
     assert seeds == ([True] if seed_sample else [])
     assert any("readiness" in url for url in waits) == seed_sample
+    # `up` serves the database it was given and keeps that database's logs apart.
+    assert databases == ["mtg_catalog_other"]
+    assert (tmp_path / "mtg_catalog_other").is_dir()
 
 
 def _load_runner(name):
@@ -87,6 +96,68 @@ def _load_runner(name):
     demo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo)
     return script, demo
+
+
+# A stand-in runner: it starts a long-lived child that shares its output pipe, ties it to
+# itself, reports that it is ready and then idles until the test kills it.
+_RUNNER_WITH_SERVER = """
+import importlib.util, subprocess, sys, time
+spec = importlib.util.spec_from_file_location("demo_tied", sys.argv[1])
+demo = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(demo)
+child = subprocess.Popen(
+    [sys.executable, "-c", "import time; time.sleep(100)"], stdout=sys.stdout
+)
+demo.stop_with_runner(child)
+print(child.pid, flush=True)
+time.sleep(100)
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="POSIX hangs up the whole process group")
+def test_a_killed_runner_takes_its_servers_with_it():
+    script, _ = _load_runner("demo_job")
+    runner = subprocess.Popen(
+        [sys.executable, "-c", _RUNNER_WITH_SERVER, str(script)],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    assert runner.stdout is not None
+    server_pid = int(runner.stdout.readline())
+    # Killed outright, as when its console window is closed: no cleanup code runs.
+    runner.kill()
+    try:
+        # The pipe only reaches end-of-file once the server, its last writer, is gone too.
+        runner.communicate(timeout=20)
+    except subprocess.TimeoutExpired:
+        os.kill(server_pid, signal.SIGTERM)
+        pytest.fail("the server outlived its runner")
+
+
+@pytest.mark.parametrize(
+    ("arguments", "database"),
+    [
+        (["up"], "mtg_catalog_demo"),
+        (["up", "--database", "mtg_catalog_other"], "mtg_catalog_other"),
+    ],
+)
+def test_up_keeps_its_database_when_it_enters_the_environment(
+    monkeypatch, tmp_path, arguments, database
+):
+    script, demo = _load_runner("demo_database")
+    executable = tmp_path / "project-venv/bin/python"
+    commands = []
+    monkeypatch.setattr(demo, "PYTHON", executable)
+    monkeypatch.setattr(demo, "LOCAL", tmp_path / "local")
+    monkeypatch.setattr(demo, "ROOT", tmp_path)
+    monkeypatch.setattr(demo, "run", commands.append)
+    monkeypatch.setattr(demo.os, "chdir", lambda path: None)
+    monkeypatch.setattr(demo.sys, "prefix", str(tmp_path / "global-python"))
+    monkeypatch.setattr(demo.sys, "argv", [str(script), *arguments, "--skip-install"])
+
+    demo.main()
+
+    assert commands == [[executable, script, "up", "--skip-install", "--database", database]]
 
 
 @pytest.mark.parametrize(

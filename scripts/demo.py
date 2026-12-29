@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -23,6 +24,8 @@ LOCAL = ROOT / ".local"
 PYTHON = Path(os.environ.get("UV_PROJECT_ENVIRONMENT", ROOT / "analytics/.venv")) / (
     "Scripts/python.exe" if os.name == "nt" else "bin/python"
 )
+# The database `up` serves unless `--database` names another one in the local cluster.
+DEMO_DATABASE = "mtg_catalog_demo"
 SEED = ROOT / "analytics/seeds/scryfall-layouts-v1"
 # SYNTHETIC TopDeck responses over the seed's cards; only verify publishes them.
 SYNTHETIC_SCORES = ROOT / "analytics/tests/fixtures/topdeck-synthetic"
@@ -241,11 +244,93 @@ def grant_runtime_roles(admin: str) -> None:
         connection.execute("GRANT price_publisher TO catalog_publisher_local")
 
 
+# Windows only: the job object that ends every process assigned to it when this runner's
+# handle to it closes, which the system does however the runner exits. One job for the run.
+@functools.cache
+def runner_job() -> int:
+    if sys.platform != "win32":
+        raise OSError("Job objects exist only on Windows.")
+    import ctypes
+    from ctypes import wintypes
+
+    class BasicLimits(ctypes.Structure):
+        _fields_ = (
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        )
+
+    class ExtendedLimits(ctypes.Structure):
+        _fields_ = (
+            ("BasicLimitInformation", BasicLimits),
+            ("IoInfo", ctypes.c_uint64 * 6),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        )
+
+    kill_on_job_close, extended_limit_information = 0x2000, 9
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
+    kernel32.SetInformationJobObject.argtypes = (
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+    )
+    limits = ExtendedLimits()
+    limits.BasicLimitInformation.LimitFlags = kill_on_job_close
+    # Created without security attributes, so no child inherits the handle and keeps it open.
+    job = kernel32.CreateJobObjectW(None, None)
+    if not job or not kernel32.SetInformationJobObject(
+        job, extended_limit_information, ctypes.byref(limits), ctypes.sizeof(limits)
+    ):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return job
+
+
+# Make a server unable to outlive this runner. Ctrl+C and errors already stop the servers
+# through `server`'s cleanup, but a runner that is killed outright (its console window
+# closed, Task Manager) runs no cleanup, and on Windows the servers sit in their own hidden
+# console, so they would keep running and holding their ports. POSIX needs nothing here:
+# closing a terminal hangs up the whole process group. PostgreSQL is never tied; it is
+# retained on purpose.
+def stop_with_runner(process: subprocess.Popen) -> None:
+    if sys.platform != "win32":
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    set_quota_and_terminate = 0x0100 | 0x0001
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = kernel32.OpenProcess(set_quota_and_terminate, False, process.pid)
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        if not kernel32.AssignProcessToJobObject(runner_job(), handle):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel32.CloseHandle(handle)
+
+
 @contextmanager
 # Start a server with its output captured in a log and yield the process to the caller.
 # Leaving the context triggers cleanup even after an error or Ctrl+C. If the process
 # is still running, request termination, wait up to ten seconds, then force it to stop
-# if necessary. The surrounding file context also closes the log.
+# if necessary. The surrounding file context also closes the log. A runner that dies
+# without reaching that cleanup still takes the server with it (`stop_with_runner`).
 def server(command: list[str | Path], env: dict[str, str], log: Path):
     with log.open("w", encoding="utf-8") as output:
         process = subprocess.Popen(
@@ -257,6 +342,7 @@ def server(command: list[str | Path], env: dict[str, str], log: Path):
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
         try:
+            stop_with_runner(process)
             yield process
         finally:
             if process.poll() is None:
@@ -348,14 +434,15 @@ def seed_prices(env: dict[str, str], output_root: Path) -> None:
 # Copy the JAR before launching Java to avoid locking Maven's build output on Windows.
 # Check API liveness before any explicit seed, then readiness after seeding. Verification
 # checks the empty catalog first because publication tests add data to that database.
-# "up" reuses the demo database and keeps serving until interrupted or a server stops.
+# "up" reuses the demo database, or the one named by --database, and keeps serving until
+# interrupted or a server stops.
 # "verify" uses a fresh database and separate ports, runs publication, API, and browser
 # checks, saves measurements, and exits. Server contexts clean up the API and web
 # processes; PostgreSQL, databases, and run files remain available for inspection.
 def serve_and_verify(args: argparse.Namespace) -> None:
     admin = postgres_admin_dsn()
     verify = args.command == "verify"
-    name = "mtg_verify_" + uuid4().hex[:12] if verify else "mtg_catalog_demo"
+    name = "mtg_verify_" + uuid4().hex[:12] if verify else args.database
     env = database(admin, name)
     api_port = "18081" if verify else "18080"
     web_port = "3301" if verify else "3300"
@@ -606,6 +693,12 @@ def main() -> None:
         help="Use existing verified Java/web builds",
     )
     parser.add_argument(
+        "--database",
+        default=DEMO_DATABASE,
+        help="up: the local database to serve (default: %(default)s); "
+        "verify always creates its own",
+    )
+    parser.add_argument(
         "--only",
         nargs="+",
         choices=CHECKS,
@@ -636,6 +729,7 @@ def main() -> None:
                 "--skip-install",
                 *(["--skip-build"] if args.skip_build else []),
                 *(["--seed-sample"] if args.seed_sample else []),
+                *(["--database", args.database] if args.command == "up" else []),
                 *(["--only", *args.only] if args.command == "check" else []),
             ]
         )

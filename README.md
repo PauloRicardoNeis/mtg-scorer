@@ -146,7 +146,8 @@ to inspect and try API requests. The catalog link above is the user interface.
 
 ### 5. Stop and start again
 
-Press **Ctrl+C** in the runner's terminal to stop the website and API. PostgreSQL,
+Press **Ctrl+C** in the runner's terminal to stop the website and API; closing that
+terminal stops them too. PostgreSQL,
 the active catalog, retained snapshots, and logs remain on disk for reuse.
 
 After a successful first run, you can start the existing build more quickly:

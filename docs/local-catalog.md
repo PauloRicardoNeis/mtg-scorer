@@ -81,8 +81,10 @@ are not reset. Migrations
 use the separate admin connection. The reader cannot access staging tables or
 write the active pointer; the publisher cannot alter published rows or schemas.
 
-The development database is **mtg_catalog_demo**. To stop the default Windows
-cluster after stopping the preview:
+The development database is **mtg_catalog_demo**. `up --database <name>` serves
+another database of the same cluster instead, on the same ports, with its logs in
+`.local/<name>/`; a database that does not exist yet is created empty and migrated.
+To stop the default Windows cluster after stopping the preview:
 
 ```powershell
 & .local/tools/postgresql-17.11/pgsql/bin/pg_ctl.exe -D .local/postgres-data stop -m fast
