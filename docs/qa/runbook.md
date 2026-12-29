@@ -290,9 +290,9 @@ python scripts/mutation_summary.py --pit api/target/pit-reports/mutations.xml --
 - Stryker needs a green vitest run first; it stops with "failed tests in the initial
   test run" otherwise. Report: `web/reports/mutation/mutation.html`; incremental state
   `web/reports/stryker-incremental.json`; `.stryker-tmp/` is its sandbox. A run that
-  reports 0% with every mutant "survived" and `testsCompleted: 0` means the Vitest 5
-  patch in `web/patches/` was not applied: run `npm --prefix web ci` (its `postinstall`
-  applies it) and retry.
+  reports 0% with every mutant "survived" and `testsCompleted: 0` means an
+  installed vitest-runner older than 10.1, which cannot select tests under Vitest 5: run
+  `npm --prefix web ci` and retry.
 - mutmut runs only on Linux or WSL (`uv run mutmut run`, `mutmut results`,
   `mutmut browse` from `analytics/`); its state is `analytics/mutants/`. On Windows,
   read the weekly job's summary and `mutmut` artifact instead.
