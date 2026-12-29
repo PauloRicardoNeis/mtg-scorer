@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
+import { expectAccessible } from "./accessibility";
 
 // verify publishes a SYNTHETIC TopDeck run over the seed catalog's cards before
 // these journeys: two events, seven decks, Lightning Bolt in four of them.
@@ -109,7 +109,7 @@ test("Modern rankings show the published run, its credit and every ranked card",
     .getByRole("navigation", { name: "Formats" })
     .getByRole("link", { name: /Vintage/ });
   await expect(vintage).toHaveAttribute("aria-disabled", "true");
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });
 
 test("filters apply at once and keep overall ranks, and a card opens its catalog page", async ({
@@ -199,7 +199,7 @@ test("the grading menu re-ranks by signature score and the choice follows every 
   await grading.selectOption("");
   await expect(page).not.toHaveURL(/method=/);
   await expect(page).toHaveURL(/sort=win_rate/);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });
 
 test("an empty result explains itself inside the table and clears every filter", async ({
@@ -217,7 +217,7 @@ test("an empty result explains itself inside the table and clears every filter",
   await expect(page).not.toHaveURL(/q=|color=/);
   await expect(search(page)).toHaveValue("");
   await expect(page.getByRole("checkbox", { name: "Green" })).not.toBeChecked();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });
 
 test("hovering a row previews its card, the header explains the method, and a row opens its card", async ({
@@ -316,7 +316,7 @@ test("the overall tab grades each card across every published format", async ({
   await expect(bolt).not.toContainText("WR");
   await expect(bolt).toContainText("Modern");
   await expect(preview(page)).toContainText("Graded in");
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });
 
 test("a format without published rankings explains itself", async ({
@@ -333,5 +333,5 @@ test("a format without published rankings explains itself", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "Overall" }),
   ).toBeVisible();
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });

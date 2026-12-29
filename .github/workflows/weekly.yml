@@ -88,6 +88,45 @@ jobs:
           name: pit-reports
           path: api/target/pit-reports/
 
+  postgres-production:
+    name: SQL at production size (generated dataset)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_PASSWORD: local-ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      MTG_TEST_PG_URL: jdbc:postgresql://127.0.0.1:5432/postgres
+      MTG_TEST_PG_USER: postgres
+      MTG_TEST_PG_PASSWORD: local-ci-only
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: api/pom.xml
+      - name: Repository suites, hot query plans and the migration staircase
+        run: |
+          bash ./api/mvnw -f api/pom.xml -Ppostgres -Dsurefire.groups=postgres             -Dmtg.dataset.scale=production -Djacoco.skip=true --batch-mode --no-transfer-progress test
+      - name: Job summary
+        if: always()
+        run: cat api/target/postgres-reports/query-plans-production.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: postgres-production-reports
+          path: |
+            api/target/postgres-reports/
+            api/target/surefire-reports/
+
   web-mutation:
     name: Mutation (web, Stryker)
     runs-on: ubuntu-latest
@@ -120,3 +159,67 @@ jobs:
         with:
           name: stryker-reports
           path: web/reports/
+
+  # Property-based tests with a wide search: the pull-request lane runs the same
+  # properties at a small budget (analytics/tests/conftest.py, api junit-platform.properties,
+  # web src/test/setup.ts). A failure prints the shrunk counterexample to add as an example test.
+  python-properties:
+    name: Properties (Python, Hypothesis)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: analytics
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.16"
+      - name: Install the locked environment
+        run: |
+          python -m pip install uv==0.8.22
+          python -m uv sync --locked --extra dev
+      - name: Run the properties
+        env:
+          HYPOTHESIS_PROFILE: weekly
+        run: python -m uv run --extra dev pytest tests/test_properties_*.py -q -p no:randomly --timeout=2400
+
+  java-properties:
+    name: Properties (Java, jqwik)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: api/pom.xml
+      - name: Run the properties
+        run: |
+          bash ./api/mvnw -f api/pom.xml -Djacoco.skip=true --batch-mode --no-transfer-progress test \
+            -Dtest='*Properties' -Dsurefire.failIfNoSpecifiedTests=false -Djqwik.tries.default=2000
+
+  web-properties:
+    name: Properties (web, fast-check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.14.1"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the locked dependencies
+        run: |
+          npm install --global npm@11.11.0
+          npm --prefix web ci --no-audit --no-fund
+      - name: Run the properties
+        working-directory: web
+        env:
+          FAST_CHECK_NUM_RUNS: "5000"
+        run: npx vitest run properties

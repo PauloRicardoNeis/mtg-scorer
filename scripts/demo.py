@@ -656,10 +656,14 @@ def check_contracts() -> None:
 
 
 def check_java() -> None:
-    """Spotless, Enforcer, the Java tests with the JaCoCo floors and the runnable jar."""
+    """Spotless, Enforcer, the Java tests with the JaCoCo floors and the runnable jar.
+
+    With MTG_TEST_PG_URL naming a PostgreSQL server (CI's service), the postgres profile adds
+    the @JdbcTest suites over the small generated dataset and the migration staircase.
+    """
 
     print("Checkpoint: Java build, tests and coverage floors", flush=True)
-    maven("verify")
+    maven("verify", *(["-Ppostgres"] if os.environ.get("MTG_TEST_PG_URL") else []))
 
 
 def check_web() -> None:

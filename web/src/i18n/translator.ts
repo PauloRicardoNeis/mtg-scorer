@@ -61,7 +61,8 @@ export function createI18n(locale: Locale, t: Messages): I18n {
   const count = (value: number) => format.count(value, locale);
   const fill = (template: string, values: Values) =>
     template.replace(placeholder, (hole, name: string) => {
-      const value = values[name];
+      // Only the caller's own values: "{constructor}" must not read Object.prototype.
+      const value = Object.hasOwn(values, name) ? values[name] : undefined;
       if (value === undefined) return hole;
       return typeof value === "number" ? count(value) : value;
     });

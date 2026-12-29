@@ -13,6 +13,17 @@ The project states its invariants in prose, in the measurement contract and in
 docstrings. Property-based tests turn those sentences into executable checks over
 thousands of generated inputs and shrink any failure to a minimal example.
 
+**Status (2026-11-17).** All three suites are in place: `analytics/tests/test_properties_*.py`
+with strategies in `property_strategies.py` and profiles in `conftest.py`,
+`api/src/test/java/io/mtgscorer/api/catalog/*Properties.java`, and
+`web/src/**/*.properties.test.ts`. They found three bugs (see G17 in
+[gaps-and-risks.md](gaps-and-risks.md)). Two properties below proved false as
+written and were restated: an added feature of value 0 can round a tiny Staple to
+0.0, so the test asserts Staple lies within the known features' range instead; and
+ASCII case does change a key when a mark follows the letter ("A" + caron composes to
+U+01CD, a non-ASCII capital v1 keeps), so case-blindness is asserted on unmarked
+text. The Wizards/TopDeck parser subset property is not written yet.
+
 **Hypothesis (Python).** Add to the `dev` extra; keep the default example budget
 on pull requests and raise it (`max_examples=2000`) in the weekly lane through a
 settings profile.

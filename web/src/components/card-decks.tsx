@@ -55,13 +55,24 @@ function Deck({ deck, href }: { deck: CardDeck; href: string }) {
     <li>
       <div className="deck-event">
         <h3>
-          {deck.event.url ? (
-            <a href={deck.event.url} rel="noreferrer" target="_blank">
-              {name} <span className="sr-only">{t.card.deckEventOpens}</span>
+          <Link
+            href={href}
+            aria-label={fill(t.card.deckOpen, { archetype, event: name })}
+          >
+            {name}
+          </Link>
+          {deck.event.url && (
+            <a
+              className="deck-event-source"
+              href={deck.event.url}
+              rel="noreferrer"
+              target="_blank"
+            >
+              <span className="sr-only">
+                {t.deckPage.eventResults} {t.card.deckEventOpens}
+              </span>
               <Icon name="external-link" size={14} />
             </a>
-          ) : (
-            name
           )}
         </h3>
         <p className="printing-meta">
@@ -71,12 +82,7 @@ function Deck({ deck, href }: { deck: CardDeck; href: string }) {
         </p>
       </div>
       <p className="deck-archetype">
-        <Link
-          href={href}
-          aria-label={fill(t.card.deckOpen, { archetype, event: name })}
-        >
-          {archetype}
-        </Link>
+        <span>{archetype}</span>
         <span
           className="deck-copies"
           title={plural(t.card.deckCopiesLabel, deck.copies)}

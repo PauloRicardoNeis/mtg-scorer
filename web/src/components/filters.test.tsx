@@ -287,23 +287,28 @@ describe("Filters", () => {
       );
       await user.type(
         screen.getByRole("searchbox", { name: "Name, type or text" }),
-        "flying{Enter}",
+        "flying",
       );
+      await user.click(screen.getByRole("button", { name: "Find cards" }));
       expect(router.push).toHaveBeenLastCalledWith(
         "/cards?in=text&q=flying&catalog_snapshot_id=snap-1&limit=24",
       );
     });
 
-    it("submits from the search field with Enter", async () => {
-      const user = userEvent.setup();
+    // Enter in the field then submits the form. user-event does not simulate that for
+    // controls outside their form, so tests/catalog.spec.ts presses it in a browser.
+    it("joins the search field and its button to the filter form", () => {
       render(<Filters snapshot={snapshot} query="" />);
-      await user.type(
-        screen.getByRole("searchbox", { name: "Name, type or text" }),
-        "bolt{Enter}",
-      );
-      expect(router.push).toHaveBeenCalledWith(
-        "/cards?q=bolt&catalog_snapshot_id=snap-1&limit=24",
-      );
+      const form = screen.getByRole("form", { name: "Pool filters" });
+      expect(
+        screen.getByRole<HTMLInputElement>("searchbox", {
+          name: "Name, type or text",
+        }).form,
+      ).toBe(form);
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Find cards" })
+          .form,
+      ).toBe(form);
     });
 
     it("shows progress until the navigation settles", async () => {

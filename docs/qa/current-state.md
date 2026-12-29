@@ -8,7 +8,8 @@ mutation or property-based testing), static analysis beyond formatting (no Pytho
 type checker, no ESLint), dependency scanning and any check of SQL at realistic
 size. Phases 1 to 3 of the [roadmap](roadmap.md), on 2026-10-21, added the static
 analysis, the mutation tooling, the repository hygiene and the parallel CI lane
-described below; property-based testing and SQL at realistic size remain open.
+described below; property-based tests followed on 2026-11-17 (G17); SQL at realistic
+size remains open.
 
 Numbers below were measured on 2026-10-20 on the development machine (Windows 11,
 Ryzen 7 7800X3D) from the `feat/all-formats` working tree, or taken from the CI run
@@ -29,7 +30,7 @@ from other sessions; see [Working-tree observations](#working-tree-observations)
 | Secret scanning | enabled, with push protection | GitHub settings |
 | Dependabot | alerts and security updates disabled in the settings; `.github/dependabot.yml` committed 2026-10-21 for uv, npm, Maven and Actions | GitHub settings, repository |
 | Code scanning (CodeQL) | `.github/workflows/codeql.yml` committed 2026-10-21 (Java, JavaScript/TypeScript, Python; weekly and on pull requests) | repository |
-| Workflows | `ci.yml` on push to `main` and on pull requests (five jobs since 2026-10-21: `python`, `java`, `web`, `integration`, `gate`); `codeql.yml`; `weekly.yml` (mutation testing, Mondays and on demand) | repository |
+| Workflows | `ci.yml` on push to `main` and on pull requests (five jobs since 2026-10-21: `python`, `java`, `web`, `integration`, `gate`); `codeql.yml`; `weekly.yml` (mutation testing, Mondays and on demand); `windows.yml` (since 2026-11-16: install and every layer's checks on `windows-latest`, Mondays and on demand) | repository |
 | Line endings | `* text=auto eol=lf`, CRLF only for `*.cmd`/`*.bat`, byte-exact seeds and fixtures; `.editorconfig` matches (since 2026-10-21) | `.gitattributes`, `.editorconfig` |
 | Pre-commit | `.pre-commit-config.yaml` (ruff, pyright, Prettier, ESLint, Spotless, standard hooks); installed per clone with `pre-commit install` | repository |
 | CODEOWNERS, PR template | none | repository |
@@ -210,7 +211,7 @@ and `demo.py verify --skip-install`, and uploaded `catalog-verification` and
 | Architecture rules | `check_boundaries.py` (AST) | `check_boundaries.py` (regex) | `check_boundaries.py` (regex) | n/a |
 | Accessibility | n/a | n/a | axe-core in Playwright | n/a |
 | Mutation testing | mutmut config (weekly lane, Linux only) | PIT profile `mutation` (since 2026-10-21) | Stryker, `npm run mutation` (since 2026-10-21) | `weekly.yml`, `scripts/mutation_summary.py` |
-| Property-based | none | none | none | n/a |
+| Property-based | Hypothesis, `test_properties_*.py` (since 2026-11-17) | jqwik, `*Properties.java` (since 2026-11-17) | fast-check, `*.properties.test.ts` (since 2026-11-17) | `contracts/fixtures/name-key-v1.json` shared by Python and Java; `*-properties` jobs in `weekly.yml` |
 | Dependency updates / audit | uv lock; Dependabot config (since 2026-10-21) | BOM pins; Dependabot config | `npm ci --no-audit`; Dependabot config | Dependabot for Actions; no audit job yet |
 | Security scanning | CodeQL workflow (since 2026-10-21) | CodeQL workflow | CodeQL workflow | secret scanning on |
 | Performance | `measure_catalog.py` records, asserts nothing | none | none | n/a |

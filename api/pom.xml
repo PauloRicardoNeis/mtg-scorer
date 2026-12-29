@@ -20,9 +20,13 @@
         <java.version>21</java.version>
         <springdoc.version>3.3.1</springdoc.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <jqwik.version>1.10.2</jqwik.version>
         <!-- Bundle minimums: the achieved ratios (99.78% instructions, 100% branches) rounded down to 0.01. -->
         <jacoco.minimum.instruction>0.99</jacoco.minimum.instruction>
         <jacoco.minimum.branch>1.00</jacoco.minimum.branch>
+        <!-- Tests tagged postgres need a server; the postgres profile runs them. -->
+        <surefire.excludedGroups>postgres</surefire.excludedGroups>
+        <surefire.groups></surefire.groups>
     </properties>
 
     <dependencies>
@@ -62,6 +66,19 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- Property-based tests (*Properties.java); the example budget is per property. -->
+            <groupId>net.jqwik</groupId>
+            <artifactId>jqwik</artifactId>
+            <version>${jqwik.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- @JdbcTest: the repository tests that run against PostgreSQL (the postgres profile). -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
             <version>4.2.1</version>
@@ -83,6 +100,22 @@
                 <executions><execution><id>java-21</id><goals><goal>enforce</goal></goals>
                     <configuration><rules><requireJavaVersion><version>[21,22)</version></requireJavaVersion></rules></configuration>
                 </execution></executions>
+            </plugin>
+            <plugin>
+                <!-- Surefire's own patterns plus the jqwik property classes; the groups split off the PostgreSQL tests. -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <includes>
+                        <include>**/Test*.java</include>
+                        <include>**/*Test.java</include>
+                        <include>**/*Tests.java</include>
+                        <include>**/*TestCase.java</include>
+                        <include>**/*Properties.java</include>
+                    </includes>
+                    <groups>${surefire.groups}</groups>
+                    <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+                </configuration>
             </plugin>
             <plugin>
                 <!-- Surefire's argLine is not customized, so prepare-agent's default argLine property applies. -->
@@ -147,6 +180,19 @@
     </build>
 
     <profiles>
+        <profile>
+            <!-- The @JdbcTest suites against PostgreSQL (docs/qa/runbook.md): with the other tests
+                 at the small dataset scale in the pull-request lane, alone at the production scale
+                 in the weekly lane:
+                 mvnw -Ppostgres verify
+                 mvnw -Ppostgres -Dsurefire.groups=postgres -Dmtg.dataset.scale=production test
+                 MTG_TEST_PG_URL, MTG_TEST_PG_USER and MTG_TEST_PG_PASSWORD name the server
+                 (default: the local cluster on 127.0.0.1:55432 as postgres). -->
+            <id>postgres</id>
+            <properties>
+                <surefire.excludedGroups></surefire.excludedGroups>
+            </properties>
+        </profile>
         <profile>
             <!-- Mutation testing with PIT; weekly in CI, on demand locally:
                  mvnw -Pmutation -Djacoco.skip=true test-compile org.pitest:pitest-maven:mutationCoverage
