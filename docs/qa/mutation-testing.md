@@ -60,16 +60,13 @@ real run.
 mutmut needs `fork`, so it runs on Linux (the weekly job) or under WSL; on Windows it
 refuses to start. PIT and Stryker run anywhere.
 
-**Stryker on Vitest 5 needs a patch.** Vitest 5 matches `testNamePattern` against the
-suite chain joined with `' > '`; `@stryker-mutator/vitest-runner` 10.0.0 still joins it
-with a space, so the per-mutant test filter matches nothing, zero tests run and every
-covered mutant is reported as survived (stryker-js issue
-[#6210](https://github.com/stryker-mutator/stryker-js/issues/6210), fix in PR #6214,
-unreleased on 2026-10-21). The first run here scored 0% for exactly that reason.
-`web/patches/@stryker-mutator+vitest-runner+10.0.0.patch` changes both copies of
-`collectTestName` to join with `' > '`; `patch-package` applies it from the
-`postinstall` script on every `npm ci`. Drop the patch, `patch-package` and the script
-once a runner release includes the fix.
+**Stryker on Vitest 5 needs vitest-runner 10.1 or later.** Vitest 5 matches
+`testNamePattern` against the suite chain joined with `' > '`; vitest-runner 10.0.0 joined
+it with a space, so the per-mutant test filter matched nothing, zero tests ran and every
+covered mutant was reported as survived (stryker-js issue
+[#6210](https://github.com/stryker-mutator/stryker-js/issues/6210)). The first run here
+scored 0% for exactly that reason, and a local patch corrected it until the 10.1.1 update
+made it unnecessary.
 
 ## Baseline (2026-10-21)
 
